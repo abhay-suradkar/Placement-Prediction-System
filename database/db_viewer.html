@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PPS Database Viewer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap');
+:root {
+  --bg: #0f172a; --surface: #1e293b; --surface2: #283548;
+  --border: rgba(99,102,241,0.2); --accent: #6366f1;
+  --accent2: #22d3ee; --success: #10b981; --danger: #ef4444;
+  --warning: #f59e0b; --text: #e2e8f0; --muted: #94a3b8;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); padding:32px; min-height:100vh; }
+h1 { font-family:'Syne',sans-serif; font-size:28px; font-weight:800; margin-bottom:4px; }
+h1 span { background:linear-gradient(135deg,#6366f1,#22d3ee); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.subtitle { color:var(--muted); font-size:14px; margin-bottom:32px; }
+
+/* ERD */
+.erd-wrap { display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px; margin-bottom:40px; align-items:start; }
+.table-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+.table-header { padding:14px 18px; font-family:'Syne',sans-serif; font-weight:700; font-size:15px; display:flex; align-items:center; gap:10px; }
+.users-h   { background:linear-gradient(135deg,rgba(99,102,241,.25),rgba(99,102,241,.05)); border-bottom:1px solid rgba(99,102,241,.3); }
+.admin-h   { background:linear-gradient(135deg,rgba(239,68,68,.25),rgba(239,68,68,.05));  border-bottom:1px solid rgba(239,68,68,.3); }
+.pred-h    { background:linear-gradient(135deg,rgba(16,185,129,.25),rgba(16,185,129,.05));border-bottom:1px solid rgba(16,185,129,.3); }
+.col-row { display:flex; align-items:center; justify-content:space-between; padding:9px 18px; border-bottom:1px solid rgba(255,255,255,.04); font-size:13px; }
+.col-row:last-child { border-bottom:none; }
+.col-name { font-family:'DM Mono',monospace; font-weight:500; }
+.col-type { font-size:11px; color:var(--muted); background:var(--surface2); padding:2px 8px; border-radius:4px; }
+.pk  { color:#f59e0b; }
+.fk  { color:#22d3ee; }
+.tag { font-size:10px; padding:2px 7px; border-radius:4px; font-weight:700; letter-spacing:.5px; margin-left:6px; }
+.tag-pk { background:rgba(245,158,11,.2); color:#f59e0b; }
+.tag-fk { background:rgba(34,211,238,.2); color:#22d3ee; }
+.tag-nn { background:rgba(99,102,241,.15); color:#818cf8; }
+
+/* Relationship arrow */
+.rel-wrap { display:flex; align-items:center; justify-content:center; }
+.rel-box { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; text-align:center; font-size:13px; color:var(--muted); }
+.rel-arrow { font-size:32px; margin:8px 0; }
+
+/* Queries section */
+.section-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:700; margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+.queries-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:40px; }
+.query-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.query-title { padding:12px 16px; font-weight:600; font-size:13px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+pre { padding:16px; font-family:'DM Mono',monospace; font-size:12px; color:#a5b4fc; line-height:1.7; overflow-x:auto; }
+.kw { color:#f472b6; } .tbl { color:#22d3ee; } .cmt { color:#475569; }
+
+/* Steps */
+.steps { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; margin-bottom:40px; }
+.step-box { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px 16px; text-align:center; }
+.step-num { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-family:'Syne',sans-serif; font-weight:800; margin:0 auto 12px; font-size:16px; }
+.step-box h4 { font-size:13px; font-weight:700; margin-bottom:6px; }
+.step-box p  { font-size:12px; color:var(--muted); line-height:1.5; }
+
+/* Stats */
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:40px; }
+.stat { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; }
+.stat-n { font-family:'Syne',sans-serif; font-size:36px; font-weight:800; }
+.stat-l { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-top:4px; }
+</style>
+</head>
+<body>
+
+<h1>🗄️ PPS <span>Database</span> Guide</h1>
+<p class="subtitle">Complete reference for the Placement Prediction System SQLite database — schema, relationships, and useful queries</p>
+
+<!-- ── How to connect ── -->
+<div class="section-title">📥 Step-by-Step: Connect to DB Browser for SQLite</div>
+<div class="steps">
+  <div class="step-box">
+    <div class="step-num">1</div>
+    <h4>Download</h4>
+    <p>Go to <strong>sqlitebrowser.org/dl</strong> and download the Windows 64-bit installer</p>
+  </div>
+  <div class="step-box">
+    <div class="step-num">2</div>
+    <h4>Install</h4>
+    <p>Run the installer → Next → Next → Finish. Open <strong>DB Browser for SQLite</strong></p>
+  </div>
+  <div class="step-box">
+    <div class="step-num">3</div>
+    <h4>Open DB</h4>
+    <p>Click <strong>"Open Database"</strong> → Navigate to <code>database/placement.db</code></p>
+  </div>
+  <div class="step-box">
+    <div class="step-num">4</div>
+    <h4>Browse</h4>
+    <p>Click <strong>"Browse Data"</strong> tab → Select table from dropdown to see records</p>
+  </div>
+  <div class="step-box">
+    <div class="step-num">5</div>
+    <h4>SQL Tab</h4>
+    <p>Click <strong>"Execute SQL"</strong> tab → Paste any query below → Press ▶ Run</p>
+  </div>
+</div>
+
+<!-- ── Database file location ── -->
+<div style="background:var(--surface);border:1px solid rgba(245,158,11,.3);border-radius:12px;padding:18px 22px;margin-bottom:32px;display:flex;align-items:center;gap:14px;">
+  <span style="font-size:28px;">📂</span>
+  <div>
+    <div style="font-weight:700;margin-bottom:4px;">Database File Location</div>
+    <code style="font-family:'DM Mono',monospace;font-size:13px;color:#f59e0b;">
+      placement-prediction\database\placement.db
+    </code>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px;">This file is auto-created when you run <strong>python -m backend.main</strong> for the first time</div>
+  </div>
+</div>
+
+<!-- ── ERD ── -->
+<div class="section-title">🔗 Entity Relationship Diagram (ERD)</div>
+<div class="erd-wrap">
+
+  <!-- USERS table -->
+  <div class="table-card">
+    <div class="table-header users-h">👥 users</div>
+    <div class="col-row"><span class="col-name pk">id</span><div><span class="col-type">INTEGER</span><span class="tag tag-pk">PK</span></div></div>
+    <div class="col-row"><span class="col-name">name</span><div><span class="col-type">TEXT</span><span class="tag tag-nn">NOT NULL</span></div></div>
+    <div class="col-row"><span class="col-name">email</span><div><span class="col-type">TEXT UNIQUE</span><span class="tag tag-nn">NOT NULL</span></div></div>
+    <div class="col-row"><span class="col-name">password</span><div><span class="col-type">TEXT</span><span class="tag tag-nn">NOT NULL</span></div></div>
+    <div class="col-row"><span class="col-name">created_at</span><span class="col-type">TEXT</span></div>
+    <div style="padding:10px 18px;font-size:11px;color:var(--muted);border-top:1px solid rgba(255,255,255,.05);">
+      🔐 password stored as SHA-256 hash
+    </div>
+  </div>
+
+  <!-- Relationship + ADMIN -->
+  <div>
+    <div class="rel-wrap" style="margin-bottom:24px;">
+      <div class="rel-box" style="width:100%;">
+        <div style="font-weight:700;color:var(--text);margin-bottom:12px;">Relationship</div>
+        <div style="font-size:12px;margin-bottom:8px;"><strong style="color:var(--accent2)">users.id</strong> → <strong style="color:var(--success)">predictions.user_id</strong></div>
+        <div class="rel-arrow">↕️</div>
+        <div style="font-size:12px;color:var(--accent);">ONE user can have</div>
+        <div style="font-size:18px;font-family:'Syne',sans-serif;font-weight:800;margin:4px 0;">MANY predictions</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px;">Foreign Key: predictions.user_id → users.id</div>
+      </div>
+    </div>
+    <div class="table-card">
+      <div class="table-header admin-h">🔐 admin</div>
+      <div class="col-row"><span class="col-name pk">id</span><div><span class="col-type">INTEGER</span><span class="tag tag-pk">PK</span></div></div>
+      <div class="col-row"><span class="col-name">username</span><div><span class="col-type">TEXT UNIQUE</span><span class="tag tag-nn">NOT NULL</span></div></div>
+      <div class="col-row"><span class="col-name">password</span><div><span class="col-type">TEXT</span><span class="tag tag-nn">NOT NULL</span></div></div>
+      <div class="col-row"><span class="col-name">created_at</span><span class="col-type">TEXT</span></div>
+      <div style="padding:10px 18px;font-size:11px;color:var(--muted);border-top:1px solid rgba(255,255,255,.05);">
+        👤 Default: admin / admin123
+      </div>
+    </div>
+  </div>
+
+  <!-- PREDICTIONS table -->
+  <div class="table-card">
+    <div class="table-header pred-h">📊 predictions</div>
+    <div class="col-row"><span class="col-name pk">id</span><div><span class="col-type">INTEGER</span><span class="tag tag-pk">PK</span></div></div>
+    <div class="col-row"><span class="col-name fk">user_id</span><div><span class="col-type">INTEGER</span><span class="tag tag-fk">FK</span></div></div>
+    <div class="col-row"><span class="col-name">cgpa</span><span class="col-type">REAL</span></div>
+    <div class="col-row"><span class="col-name">tenth_percentage</span><span class="col-type">REAL</span></div>
+    <div class="col-row"><span class="col-name">twelfth_percentage</span><span class="col-type">REAL</span></div>
+    <div class="col-row"><span class="col-name">communication_skills</span><span class="col-type">INTEGER</span></div>
+    <div class="col-row"><span class="col-name">technical_skills</span><span class="col-type">INTEGER</span></div>
+    <div class="col-row"><span class="col-name">internship_experience</span><span class="col-type">INTEGER</span></div>
+    <div class="col-row"><span class="col-name">projects_count</span><span class="col-type">INTEGER</span></div>
+    <div class="col-row"><span class="col-name">certifications</span><span class="col-type">INTEGER</span></div>
+    <div class="col-row"><span class="col-name">aptitude_score</span><span class="col-type">REAL</span></div>
+    <div class="col-row"><span class="col-name">placed</span><div><span class="col-type">INTEGER</span> <span style="font-size:11px;color:var(--muted)">0 or 1</span></div></div>
+    <div class="col-row"><span class="col-name">probability</span><div><span class="col-type">REAL</span> <span style="font-size:11px;color:var(--muted)">0.0–1.0</span></div></div>
+    <div class="col-row"><span class="col-name">created_at</span><span class="col-type">TEXT</span></div>
+  </div>
+</div>
+
+<!-- ── Useful SQL Queries ── -->
+<div class="section-title">🔍 Useful SQL Queries (paste into Execute SQL tab)</div>
+<div class="queries-grid">
+
+  <div class="query-card">
+    <div class="query-title">👥 View all students</div>
+    <pre><span class="cmt">-- See all registered students</span>
+<span class="kw">SELECT</span> id, name, email, created_at
+<span class="kw">FROM</span> <span class="tbl">users</span>
+<span class="kw">ORDER BY</span> created_at <span class="kw">DESC</span>;</pre>
+  </div>
+
+  <div class="query-card">
+    <div class="query-title">📊 View all predictions</div>
+    <pre><span class="cmt">-- See every prediction with student name</span>
+<span class="kw">SELECT</span> u.name, p.cgpa, p.placed,
+       <span class="kw">ROUND</span>(p.probability*100,1) <span class="kw">AS</span> prob_pct,
+       p.created_at
+<span class="kw">FROM</span> <span class="tbl">predictions</span> p
+<span class="kw">JOIN</span> <span class="tbl">users</span> u <span class="kw">ON</span> u.id = p.user_id
+<span class="kw">ORDER BY</span> p.created_at <span class="kw">DESC</span>;</pre>
+  </div>
+
+  <div class="query-card">
+    <div class="query-title">🏆 Top students by probability</div>
+    <pre><span class="cmt">-- Best placement chances</span>
+<span class="kw">SELECT</span> u.name, u.email,
+       <span class="kw">MAX</span>(<span class="kw">ROUND</span>(p.probability*100,1)) <span class="kw">AS</span> best_prob,
+       <span class="kw">COUNT</span>(p.id) <span class="kw">AS</span> total_attempts
+<span class="kw">FROM</span> <span class="tbl">users</span> u
+<span class="kw">JOIN</span> <span class="tbl">predictions</span> p <span class="kw">ON</span> u.id = p.user_id
+<span class="kw">GROUP BY</span> u.id
+<span class="kw">ORDER BY</span> best_prob <span class="kw">DESC</span>;</pre>
+  </div>
+
+  <div class="query-card">
+    <div class="query-title">✅ Placed vs Not Placed count</div>
+    <pre><span class="cmt">-- Placement summary</span>
+<span class="kw">SELECT</span>
+  <span class="kw">SUM</span>(<span class="kw">CASE WHEN</span> placed=1 <span class="kw">THEN</span> 1 <span class="kw">ELSE</span> 0 <span class="kw">END</span>) <span class="kw">AS</span> placed,
+  <span class="kw">SUM</span>(<span class="kw">CASE WHEN</span> placed=0 <span class="kw">THEN</span> 1 <span class="kw">ELSE</span> 0 <span class="kw">END</span>) <span class="kw">AS</span> not_placed,
+  <span class="kw">COUNT</span>(*) <span class="kw">AS</span> total
+<span class="kw">FROM</span> <span class="tbl">predictions</span>;</pre>
+  </div>
+
+  <div class="query-card">
+    <div class="query-title">📈 Average stats per student</div>
+    <pre><span class="cmt">-- Per-student averages</span>
+<span class="kw">SELECT</span> u.name,
+       <span class="kw">ROUND</span>(<span class="kw">AVG</span>(p.cgpa),2)      <span class="kw">AS</span> avg_cgpa,
+       <span class="kw">ROUND</span>(<span class="kw">AVG</span>(p.technical_skills),1) <span class="kw">AS</span> avg_tech,
+       <span class="kw">ROUND</span>(<span class="kw">AVG</span>(p.probability)*100,1) <span class="kw">AS</span> avg_prob
+<span class="kw">FROM</span> <span class="tbl">users</span> u
+<span class="kw">JOIN</span> <span class="tbl">predictions</span> p <span class="kw">ON</span> u.id = p.user_id
+<span class="kw">GROUP BY</span> u.id;</pre>
+  </div>
+
+  <div class="query-card">
+    <div class="query-title">🔎 Find high CGPA placed students</div>
+    <pre><span class="cmt">-- Students with CGPA > 8 who got placed</span>
+<span class="kw">SELECT</span> u.name, p.cgpa,
+       <span class="kw">ROUND</span>(p.probability*100,1) <span class="kw">AS</span> probability
+<span class="kw">FROM</span> <span class="tbl">predictions</span> p
+<span class="kw">JOIN</span> <span class="tbl">users</span> u <span class="kw">ON</span> u.id = p.user_id
+<span class="kw">WHERE</span> p.cgpa > 8 <span class="kw">AND</span> p.placed = 1
+<span class="kw">ORDER BY</span> p.cgpa <span class="kw">DESC</span>;</pre>
+  </div>
+
+  <div class="query-card">
+    <div class="query-title">📅 Predictions today</div>
+    <pre><span class="cmt">-- All predictions made today</span>
+<span class="kw">SELECT</span> u.name, p.placed,
+       <span class="kw">ROUND</span>(p.probability*100,1) <span class="kw">AS</span> prob,
+       p.created_at
+<span class="kw">FROM</span> <span class="tbl">predictions</span> p
+<span class="kw">JOIN</span> <span class="tbl">users</span> u <span class="kw">ON</span> u.id = p.user_id
+<span class="kw">WHERE</span> <span class="kw">DATE</span>(p.created_at) = <span class="kw">DATE</span>('now');</pre>
+  </div>
+
+  <div class="query-card">
+    <div class="query-title">🔄 Student improvement over time</div>
+    <pre><span class="cmt">-- Track one student's progress (id=1)</span>
+<span class="kw">SELECT</span>
+  <span class="kw">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">ORDER BY</span> created_at) <span class="kw">AS</span> attempt,
+  cgpa,
+  <span class="kw">ROUND</span>(probability*100,1) <span class="kw">AS</span> probability,
+  placed, created_at
+<span class="kw">FROM</span> <span class="tbl">predictions</span>
+<span class="kw">WHERE</span> user_id = 1;</pre>
+  </div>
+
+</div>
+
+<!-- ── Legend ── -->
+<div class="section-title">🏷️ Legend</div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:32px;">
+  <div style="display:flex;align-items:center;gap:8px;background:var(--surface);padding:10px 16px;border-radius:8px;">
+    <span class="tag tag-pk">PK</span><span style="font-size:13px;">Primary Key — unique ID for each row</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;background:var(--surface);padding:10px 16px;border-radius:8px;">
+    <span class="tag tag-fk">FK</span><span style="font-size:13px;">Foreign Key — links to another table</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;background:var(--surface);padding:10px 16px;border-radius:8px;">
+    <span class="tag tag-nn">NOT NULL</span><span style="font-size:13px;">Required field — cannot be empty</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;background:var(--surface);padding:10px 16px;border-radius:8px;">
+    <span style="font-family:'DM Mono',monospace;font-size:12px;color:#f59e0b;">REAL</span><span style="font-size:13px;">Decimal number (e.g. 8.50, 0.92)</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;background:var(--surface);padding:10px 16px;border-radius:8px;">
+    <span style="font-family:'DM Mono',monospace;font-size:12px;color:#22d3ee;">INTEGER</span><span style="font-size:13px;">Whole number (e.g. 1, 0, 5)</span>
+  </div>
+</div>
+
+<div style="text-align:center;color:var(--muted);font-size:13px;padding:24px;">
+  Placement Prediction System — SQLite Database Guide &nbsp;|&nbsp; 3 Tables &nbsp;|&nbsp; 1 Relationship (users → predictions)
+</div>
+</body>
+</html>

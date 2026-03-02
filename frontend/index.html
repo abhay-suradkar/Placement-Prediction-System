@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Placement Prediction System</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.tabs-auth { display: flex; margin-bottom: 28px; border-bottom: 1px solid var(--border); }
+.tab-auth {
+  flex: 1; padding: 12px; background: none; border: none; cursor: pointer;
+  font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700;
+  color: var(--text-muted); transition: all 0.2s;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.tab-auth.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(99,102,241,0.15); border: 1px solid var(--border);
+  padding: 6px 14px; border-radius: 20px; font-size: 12px;
+  color: var(--accent); margin-bottom: 20px; font-weight: 600;
+}
+.dots { display: flex; gap: 4px; position: absolute; top: 16px; right: 16px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div class="auth-wrapper">
+  <div style="max-width:800px; width:100%; display:grid; grid-template-columns:1fr 1fr; gap:32px; align-items:center;">
+    <!-- Hero Left -->
+    <div style="padding:20px;">
+      <div class="hero-badge">🎓 AI-Powered System</div>
+      <h1 style="font-family:'Syne',sans-serif;font-size:36px;font-weight:800;line-height:1.15;margin-bottom:16px;letter-spacing:-1px;">
+        Predict Your <span style="background:linear-gradient(135deg,#6366f1,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Placement</span> Chances
+      </h1>
+      <p style="color:var(--text-muted);font-size:15px;line-height:1.7;margin-bottom:32px;">
+        Advanced ML model analyzes your academic profile and skills to predict placement probability with 95% accuracy.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;background:rgba(99,102,241,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;">📊</div>
+          <div>
+            <div style="font-weight:600;font-size:14px;">Instant Prediction</div>
+            <div style="color:var(--text-muted);font-size:12px;">Get results in seconds</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;background:rgba(34,211,238,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;">📈</div>
+          <div>
+            <div style="font-weight:600;font-size:14px;">Progress Tracking</div>
+            <div style="color:var(--text-muted);font-size:12px;">Monitor improvement over time</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;background:rgba(16,185,129,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;">🎯</div>
+          <div>
+            <div style="font-weight:600;font-size:14px;">Personalized Tips</div>
+            <div style="color:var(--text-muted);font-size:12px;">AI-powered recommendations</div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);text-align:center;">
+        <a href="pages/admin-login.html" style="color:var(--text-muted);font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+          🔐 Admin Portal →
+        </a>
+      </div>
+    </div>
+
+    <!-- Auth Card -->
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="logo-icon">🎓</div>
+        <h1>PPS <span>Pro</span></h1>
+      </div>
+      <p class="auth-subtitle">Student Portal</p>
+
+      <div class="tabs-auth">
+        <button class="tab-auth active" onclick="switchTab('login')">Sign In</button>
+        <button class="tab-auth" onclick="switchTab('register')">Register</button>
+      </div>
+
+      <!-- Login -->
+      <div class="tab-panel active" id="panel-login">
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-input" id="login-email" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" class="form-input" id="login-password" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" id="login-btn" onclick="doLogin()">Sign In →</button>
+      </div>
+
+      <!-- Register -->
+      <div class="tab-panel" id="panel-register">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" class="form-input" id="reg-name" placeholder="John Doe">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-input" id="reg-email" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password (min 6 chars)</label>
+          <input type="password" class="form-input" id="reg-password" placeholder="••••••••">
+        </div>
+        <button class="btn btn-primary" id="register-btn" onclick="doRegister()">Create Account →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+// Redirect if already logged in
+if (Auth.isLoggedIn()) {
+  const user = Auth.getUser();
+  if (user?.role === 'student') window.location.href = 'pages/dashboard.html';
+  else if (user?.role === 'admin') window.location.href = 'pages/admin-dashboard.html';
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-auth').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'register'));
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+}
+
+async function doLogin() {
+  const btn = document.getElementById('login-btn');
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) return showToast('Please fill all fields', 'error');
+  setLoading(btn, true);
+  try {
+    const data = await apiCall('POST', '/api/auth/login', { email, password }, false);
+    Auth.setSession(data.token, { name: data.name, role: data.role, email });
+    showToast(`Welcome back, ${data.name}!`, 'success');
+    setTimeout(() => window.location.href = 'pages/dashboard.html', 800);
+  } catch (e) {
+    showToast(e.message, 'error');
+    setLoading(btn, false);
+  }
+}
+
+async function doRegister() {
+  const btn = document.getElementById('register-btn');
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  if (!name || !email || !password) return showToast('Please fill all fields', 'error');
+  setLoading(btn, true);
+  try {
+    const data = await apiCall('POST', '/api/auth/register', { name, email, password }, false);
+    Auth.setSession(data.token, { name: data.name, role: data.role, email });
+    showToast(`Account created! Welcome, ${data.name}!`, 'success');
+    setTimeout(() => window.location.href = 'pages/dashboard.html', 800);
+  } catch (e) {
+    showToast(e.message, 'error');
+    setLoading(btn, false);
+  }
+}
+
+// Enter key
+document.addEventListener('keypress', e => {
+  if (e.key === 'Enter') {
+    const active = document.querySelector('.tab-panel.active').id;
+    if (active === 'panel-login') doLogin();
+    else doRegister();
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reports - Admin PPS</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+.sidebar { border-right: 1px solid rgba(239,68,68,0.2); }
+.nav-item.active { color: #ef4444; border-left-color: #ef4444; background: rgba(239,68,68,0.08); }
+.logo-icon { background: linear-gradient(135deg,#ef4444,#f59e0b) !important; }
+.report-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 28px;
+  text-align: center; position: relative; overflow: hidden;
+}
+.report-num {
+  font-family: 'Syne', sans-serif; font-size: 48px; font-weight: 800;
+  line-height: 1; margin-bottom: 8px;
+}
+.report-label { font-size: 13px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+</style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-icon">🔐</div>
+      <h2>Admin <span style="color:#ef4444;">Panel</span></h2>
+    </div>
+    <p class="nav-section-title">Management</p>
+    <a class="nav-item" href="admin-dashboard.html"><span class="nav-icon">📊</span> Dashboard</a>
+    <a class="nav-item" href="admin-students.html"><span class="nav-icon">👥</span> Students</a>
+    <a class="nav-item active" href="admin-reports.html"><span class="nav-icon">📑</span> Reports</a>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="sidebar-avatar" style="background:linear-gradient(135deg,#ef4444,#f59e0b)">A</div>
+        <div>
+          <div class="user-name" id="sidebar-name">Admin</div>
+          <div class="user-role" id="sidebar-role">admin</div>
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="logout()" style="width:100%">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title">Reports & Analytics</h1>
+      <p class="page-subtitle">Comprehensive placement prediction statistics</p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="stats-grid" style="margin-bottom:32px;">
+      <div class="report-card">
+        <div class="report-num" id="r-total" style="color:var(--accent)">—</div>
+        <div class="report-label">Total Students</div>
+      </div>
+      <div class="report-card">
+        <div class="report-num" id="r-placed" style="color:var(--success)">—</div>
+        <div class="report-label">Placement Eligible</div>
+      </div>
+      <div class="report-card">
+        <div class="report-num" id="r-rate" style="color:var(--warning)">—</div>
+        <div class="report-label">Placement Rate</div>
+      </div>
+      <div class="report-card">
+        <div class="report-num" id="r-preds" style="color:var(--accent2)">—</div>
+        <div class="report-label">Total Predictions</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Skills Average -->
+      <div class="card">
+        <div class="card-title">📊 Average Skills (All Students)</div>
+        <div class="chart-wrap"><canvas id="skillsChart"></canvas></div>
+      </div>
+
+      <!-- Timeline -->
+      <div class="card">
+        <div class="card-title">📈 Predictions Over Time</div>
+        <div class="chart-wrap"><canvas id="timeChart"></canvas></div>
+      </div>
+    </div>
+
+    <br>
+
+    <!-- Top Performers -->
+    <div class="card">
+      <div class="card-title">🏆 Top Performing Students</div>
+      <div id="top-students">
+        <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+      </div>
+    </div>
+
+    <br>
+
+    <!-- Overall Stats Table -->
+    <div class="card">
+      <div class="card-title">📋 Prediction Statistics Summary</div>
+      <div id="stats-table"></div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+Auth.requireAdmin();
+renderSidebarUser();
+
+async function load() {
+  try {
+    const [stats, students, predictions] = await Promise.all([
+      apiCall('GET', '/api/admin/stats'),
+      apiCall('GET', '/api/admin/students'),
+      apiCall('GET', '/api/admin/predictions')
+    ]);
+
+    // Summary
+    document.getElementById('r-total').textContent = stats.total_students;
+    document.getElementById('r-placed').textContent = stats.placed_students;
+    const rate = stats.total_students ? ((stats.placed_students / stats.total_students) * 100).toFixed(1) : 0;
+    document.getElementById('r-rate').textContent = `${rate}%`;
+    document.getElementById('r-preds').textContent = stats.total_predictions;
+
+    // Skills averages
+    if (predictions.length) {
+      const avg = (key) => (predictions.reduce((s, p) => s + (p[key] || 0), 0) / predictions.length);
+      const ctx1 = document.getElementById('skillsChart').getContext('2d');
+      new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: ['CGPA\n(×10)', 'Comm\nSkills', 'Tech\nSkills', 'Projects\n(×10)', 'Certifications\n(×20)', 'Aptitude'],
+          datasets: [{
+            label: 'Average Score (0-100)',
+            data: [
+              (avg('cgpa') * 10).toFixed(1),
+              (avg('communication_skills') * 10).toFixed(1),
+              (avg('technical_skills') * 10).toFixed(1),
+              (avg('projects_count') * 10).toFixed(1),
+              (avg('certifications') * 20).toFixed(1),
+              avg('aptitude_score').toFixed(1)
+            ],
+            backgroundColor: ['rgba(99,102,241,0.7)','rgba(34,211,238,0.7)','rgba(239,68,68,0.7)','rgba(16,185,129,0.7)','rgba(245,158,11,0.7)','rgba(139,92,246,0.7)'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+          }
+        }
+      });
+
+      // Time chart - group by date
+      const byDate = {};
+      predictions.forEach(p => {
+        const d = p.created_at ? p.created_at.split(' ')[0] : 'Unknown';
+        byDate[d] = (byDate[d] || 0) + 1;
+      });
+      const dates = Object.keys(byDate).sort().slice(-10);
+      const ctx2 = document.getElementById('timeChart').getContext('2d');
+      new Chart(ctx2, {
+        type: 'line',
+        data: {
+          labels: dates,
+          datasets: [{
+            label: 'Predictions',
+            data: dates.map(d => byDate[d]),
+            borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)',
+            tension: 0.4, fill: true
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    // Top Performers
+    const topStudents = students
+      .filter(s => s.best_probability)
+      .sort((a, b) => (b.best_probability || 0) - (a.best_probability || 0))
+      .slice(0, 5);
+
+    if (topStudents.length) {
+      document.getElementById('top-students').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Rank</th><th>Student</th><th>Best Probability</th><th>Predictions</th><th>Status</th></tr></thead>
+          <tbody>
+            ${topStudents.map((s, i) => `<tr>
+              <td>
+                <span style="font-family:'Syne',sans-serif;font-weight:800;font-size:18px;color:${['#f59e0b','#94a3b8','#cd7c3a','var(--text-muted)','var(--text-muted)'][i]}">
+                  ${['🥇','🥈','🥉','4th','5th'][i]}
+                </span>
+              </td>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div class="user-avatar" style="width:30px;height:30px;font-size:12px;">${getInitials(s.name)}</div>
+                  <div>
+                    <div style="font-weight:600">${s.name}</div>
+                    <div style="font-size:11px;color:var(--text-muted)">${s.email}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="flex:1;max-width:120px;background:rgba(255,255,255,0.1);border-radius:4px;height:6px;overflow:hidden;">
+                    <div style="width:${(s.best_probability*100).toFixed(1)}%;height:100%;background:${getProbColor(s.best_probability*100)};border-radius:4px;"></div>
+                  </div>
+                  <span style="color:${getProbColor(s.best_probability*100)};font-weight:700">${(s.best_probability*100).toFixed(1)}%</span>
+                </div>
+              </td>
+              <td>${s.prediction_count}</td>
+              <td><span class="badge ${s.ever_placed ? 'badge-success' : 'badge-warning'}">${s.ever_placed ? 'Placed' : 'Pending'}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>`;
+    } else {
+      document.getElementById('top-students').innerHTML = '<div class="empty-state"><div class="empty-icon">🏆</div><h3>No data yet</h3></div>';
+    }
+
+    // Stats summary
+    if (predictions.length) {
+      const placed = predictions.filter(p => p.placed).length;
+      const avgProb = predictions.reduce((s, p) => s + p.probability, 0) / predictions.length;
+      const maxProb = Math.max(...predictions.map(p => p.probability));
+      const minProb = Math.min(...predictions.map(p => p.probability));
+      const avgCgpa = predictions.reduce((s, p) => s + p.cgpa, 0) / predictions.length;
+
+      document.getElementById('stats-table').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Metric</th><th>Value</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td>Total Predictions</td><td><strong>${predictions.length}</strong></td><td>All prediction attempts</td></tr>
+            <tr><td>Successful Predictions</td><td><strong style="color:var(--success)">${placed}</strong></td><td>Predicted as "Placed"</td></tr>
+            <tr><td>Placement Rate</td><td><strong>${((placed/predictions.length)*100).toFixed(1)}%</strong></td><td>Percentage placed</td></tr>
+            <tr><td>Average Probability</td><td><strong style="color:var(--accent)">${(avgProb*100).toFixed(1)}%</strong></td><td>Mean placement probability</td></tr>
+            <tr><td>Highest Probability</td><td><strong style="color:var(--success)">${(maxProb*100).toFixed(1)}%</strong></td><td>Best performing student</td></tr>
+            <tr><td>Lowest Probability</td><td><strong style="color:var(--danger)">${(minProb*100).toFixed(1)}%</strong></td><td>Most improvement needed</td></tr>
+            <tr><td>Average CGPA</td><td><strong>${avgCgpa.toFixed(2)}</strong></td><td>Across all predictions</td></tr>
+          </tbody>
+        </table>`;
+    }
+
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+load();
+</script>
+</body>
+</html>

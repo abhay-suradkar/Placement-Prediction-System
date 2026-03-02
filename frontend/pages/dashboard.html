@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Dashboard - PPS</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-icon">🎓</div>
+      <h2>PPS <span>Pro</span></h2>
+    </div>
+    <p class="nav-section-title">Student</p>
+    <a class="nav-item active" id="nav-dashboard" href="dashboard.html">
+      <span class="nav-icon">📊</span> Dashboard
+    </a>
+    <a class="nav-item" id="nav-predict" href="predict.html">
+      <span class="nav-icon">🔮</span> Make Prediction
+    </a>
+    <a class="nav-item" id="nav-history" href="history.html">
+      <span class="nav-icon">📋</span> History
+    </a>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="sidebar-avatar">U</div>
+        <div>
+          <div class="user-name" id="sidebar-name">Student</div>
+          <div class="user-role" id="sidebar-role">student</div>
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="logout()" style="width:100%">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title">Dashboard</h1>
+      <p class="page-subtitle" id="welcome-text">Welcome back! Here's your placement overview.</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Predictions</div>
+        <div class="stat-value" id="stat-total">—</div>
+        <div class="stat-change">All time attempts</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Best Probability</div>
+        <div class="stat-value" id="stat-best" style="color:var(--success)">—</div>
+        <div class="stat-change">Placement chance</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Latest Result</div>
+        <div class="stat-value" id="stat-latest">—</div>
+        <div class="stat-change" id="stat-latest-date">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Improvement</div>
+        <div class="stat-value" id="stat-improve" style="color:var(--accent2)">—</div>
+        <div class="stat-change">vs first attempt</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Progress Chart -->
+      <div class="card">
+        <div class="card-title">📈 Probability Progress</div>
+        <div class="chart-wrap">
+          <canvas id="progressChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Skills Radar -->
+      <div class="card">
+        <div class="card-title">🎯 Latest Skill Profile</div>
+        <div class="chart-wrap">
+          <canvas id="radarChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <br>
+
+    <!-- Recent Predictions -->
+    <div class="card">
+      <div class="card-title">🕐 Recent Predictions</div>
+      <div id="recent-table-wrap">
+        <div class="empty-state">
+          <div class="empty-icon">🔮</div>
+          <h3>No predictions yet</h3>
+          <p>Make your first prediction to see results here</p>
+          <br>
+          <a href="predict.html" class="btn btn-primary" style="display:inline-flex">Make Prediction →</a>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+Auth.requireStudent();
+renderSidebarUser();
+
+const user = Auth.getUser();
+if (user) document.getElementById('welcome-text').textContent = `Welcome back, ${user.name}! 👋`;
+
+let progressChart, radarChart;
+
+async function loadData() {
+  try {
+    const predictions = await apiCall('GET', '/api/student/predictions');
+
+    // Stats
+    document.getElementById('stat-total').textContent = predictions.length;
+
+    if (predictions.length === 0) return;
+
+    const probs = predictions.map(p => p.probability * 100);
+    const best = Math.max(...probs);
+    document.getElementById('stat-best').textContent = `${best.toFixed(1)}%`;
+
+    const latest = predictions[0];
+    document.getElementById('stat-latest').textContent = latest.placed ? 'Placed ✓' : 'Not Yet';
+    document.getElementById('stat-latest').style.color = latest.placed ? 'var(--success)' : 'var(--danger)';
+    document.getElementById('stat-latest-date').textContent = formatDate(latest.created_at);
+
+    if (predictions.length > 1) {
+      const first = predictions[predictions.length - 1];
+      const diff = (latest.probability - first.probability) * 100;
+      document.getElementById('stat-improve').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`;
+      document.getElementById('stat-improve').style.color = diff >= 0 ? 'var(--success)' : 'var(--danger)';
+    } else {
+      document.getElementById('stat-improve').textContent = 'First attempt';
+    }
+
+    // Progress Chart
+    const sorted = [...predictions].reverse();
+    const labels = sorted.map((_, i) => `Attempt ${i + 1}`);
+    const data = sorted.map(p => (p.probability * 100).toFixed(1));
+
+    const ctx1 = document.getElementById('progressChart').getContext('2d');
+    progressChart = new Chart(ctx1, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Placement Probability (%)',
+          data,
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.1)',
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#6366f1',
+          pointRadius: 5
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+          x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }
+        }
+      }
+    });
+
+    // Radar Chart (latest attempt)
+    const lat = predictions[0];
+    const ctx2 = document.getElementById('radarChart').getContext('2d');
+    radarChart = new Chart(ctx2, {
+      type: 'radar',
+      data: {
+        labels: ['CGPA', 'Tech Skills', 'Comm Skills', 'Projects', 'Aptitude', 'Certifications'],
+        datasets: [{
+          label: 'Your Profile',
+          data: [
+            lat.cgpa * 10,
+            lat.technical_skills * 10,
+            lat.communication_skills * 10,
+            lat.projects_count * 10,
+            lat.aptitude_score,
+            lat.certifications * 20
+          ],
+          borderColor: '#22d3ee',
+          backgroundColor: 'rgba(34,211,238,0.1)',
+          pointBackgroundColor: '#22d3ee'
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          r: {
+            min: 0, max: 100,
+            grid: { color: 'rgba(255,255,255,0.08)' },
+            ticks: { display: false },
+            pointLabels: { color: '#94a3b8', font: { size: 11 } }
+          }
+        }
+      }
+    });
+
+    // Recent table
+    const recent = predictions.slice(0, 5);
+    document.getElementById('recent-table-wrap').innerHTML = `
+      <table class="data-table">
+        <thead><tr>
+          <th>Date</th><th>CGPA</th><th>Tech Skills</th><th>Probability</th><th>Result</th>
+        </tr></thead>
+        <tbody>
+          ${recent.map(p => `<tr>
+            <td>${formatDate(p.created_at)}</td>
+            <td>${p.cgpa}</td>
+            <td>${p.technical_skills}/10</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="flex:1;background:rgba(255,255,255,0.1);border-radius:4px;height:6px;overflow:hidden;">
+                  <div style="width:${(p.probability*100).toFixed(1)}%;height:100%;background:${getProbColor(p.probability*100)};border-radius:4px;"></div>
+                </div>
+                <span style="color:${getProbColor(p.probability*100)};font-weight:700;font-size:13px">${(p.probability*100).toFixed(1)}%</span>
+              </div>
+            </td>
+            <td><span class="badge ${p.placed ? 'badge-success' : 'badge-danger'}">${p.placed ? 'Placed' : 'Not Placed'}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>

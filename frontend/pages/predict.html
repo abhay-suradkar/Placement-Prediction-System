@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Make Prediction - PPS</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+
+/* ── STEP BAR ─────────────────────────────────────────────── */
+.stepbar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 32px;
+}
+.stp {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+.stp-circle {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid #334155;
+  background: #1e293b;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800;
+  color: #64748b;
+  transition: all 0.35s ease;
+  flex-shrink: 0;
+}
+.stp.active .stp-circle  { background: #6366f1; border-color: #6366f1; color: #fff; box-shadow: 0 0 16px rgba(99,102,241,.5); }
+.stp.done   .stp-circle  { background: #10b981; border-color: #10b981; color: #fff; }
+.stp-label { font-size: 12px; font-weight: 600; color: #64748b; white-space: nowrap; }
+.stp.active .stp-label   { color: #e2e8f0; }
+.stp.done   .stp-label   { color: #10b981; }
+.stp-line  { flex: 1; height: 2px; background: #1e293b; margin: 0 10px; border-radius: 2px; }
+.stp-line-inner { height: 100%; width: 0%; background: #10b981; border-radius: 2px; transition: width .5s ease; }
+
+/* ── FORM SECTIONS ────────────────────────────────────────── */
+.fsec { display: none !important; }
+.fsec.on { display: block !important; animation: slideIn .3s ease; }
+@keyframes slideIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+/* ── SLIDERS ──────────────────────────────────────────────── */
+.srow {
+  display: grid;
+  grid-template-columns: 150px 1fr 44px;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+}
+.srow:last-child { border-bottom: none; }
+.srow-label { font-size: 13px; font-weight: 600; color: #94a3b8; }
+.srow-val {
+  font-family: 'Syne', sans-serif;
+  font-size: 24px; font-weight: 800;
+  color: #6366f1; text-align: right;
+  min-width: 44px;
+  transition: color .2s;
+}
+input[type=range] {
+  width: 100%; height: 6px; border-radius: 3px;
+  -webkit-appearance: none;
+  background: #283548; outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #22d3ee);
+  box-shadow: 0 2px 8px rgba(99,102,241,.5);
+  cursor: pointer;
+}
+
+/* ── REVIEW GRID ──────────────────────────────────────────── */
+.rev-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.rev-cell {
+  background: #283548;
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: border-color .2s;
+}
+.rev-cell:hover { border-color: rgba(99,102,241,.4); }
+.rev-cell-label { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+.rev-cell-val   { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: #6366f1; }
+.rev-edit       { font-size: 11px; color: #475569; }
+
+/* ── LOADER ───────────────────────────────────────────────── */
+#pps-loader {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  gap: 20px;
+  text-align: center;
+}
+#pps-loader.show { display: flex !important; }
+.loader-ring {
+  width: 72px; height: 72px;
+  border: 4px solid rgba(99,102,241,.2);
+  border-top-color: #6366f1;
+  border-radius: 50%;
+  animation: spin .75s linear infinite;
+}
+.loader-msg { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; color: #94a3b8; }
+.loader-sub { font-size: 13px; color: #475569; }
+
+/* ── RESULT PAGE ──────────────────────────────────────────── */
+#result-page { display: none; }
+#result-page.show { display: block !important; }
+
+.res-hero {
+  border-radius: 20px;
+  padding: 44px 32px;
+  text-align: center;
+  margin-bottom: 24px;
+  animation: heroIn .5s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes heroIn { from { opacity:0; transform:scale(.88); } to { opacity:1; transform:scale(1); } }
+
+.res-placed     { background: linear-gradient(135deg, rgba(16,185,129,.15), rgba(34,211,238,.06)); border: 1px solid rgba(16,185,129,.3); }
+.res-notplaced  { background: linear-gradient(135deg, rgba(239,68,68,.15),  rgba(245,158,11,.06));  border: 1px solid rgba(239,68,68,.3); }
+
+.res-emoji  { font-size: 68px; display: block; margin-bottom: 14px; animation: ePop .45s .25s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes ePop { from { transform: scale(0); } to { transform: scale(1); } }
+
+.res-title  { font-family: 'Syne', sans-serif; font-size: 34px; font-weight: 800; margin-bottom: 6px; letter-spacing: -1px; }
+.res-sub    { font-size: 15px; color: #94a3b8; margin-bottom: 20px; }
+.res-pct    { font-family: 'Syne', sans-serif; font-size: 56px; font-weight: 800; display: block; margin-bottom: 16px; }
+
+.prob-track { background: rgba(255,255,255,.1); border-radius: 10px; height: 12px; overflow: hidden; max-width: 440px; margin: 0 auto 6px; }
+.prob-fill  { height: 100%; border-radius: 10px; width: 0; transition: width 1.2s cubic-bezier(.4,0,.2,1) .3s; }
+
+.res-mini-labels { display: flex; justify-content: space-between; max-width: 440px; margin: 0 auto; font-size: 11px; color: #475569; }
+
+/* ── STATS STRIP ──────────────────────────────────────────── */
+.res-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.res-stat {
+  background: #1e293b;
+  border: 1px solid rgba(99,102,241,.15);
+  border-radius: 12px;
+  padding: 18px;
+  text-align: center;
+}
+.res-stat-icon  { font-size: 26px; margin-bottom: 6px; }
+.res-stat-label { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; margin-bottom: 4px; }
+.res-stat-val   { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; }
+
+/* ── TIPS ─────────────────────────────────────────────────── */
+.tip-item {
+  display: flex; align-items: flex-start; gap: 12px;
+  background: #283548;
+  border-left: 3px solid #6366f1;
+  border-radius: 0 10px 10px 0;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+  animation: fadeUp .4s ease both;
+}
+.tip-item:last-child { margin-bottom: 0; }
+.tip-ico  { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+.tip-txt  { font-size: 13px; line-height: 1.6; color: #cbd5e1; }
+
+</style>
+</head>
+<body>
+<div class="app-layout">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-icon">🎓</div>
+      <h2>PPS <span>Pro</span></h2>
+    </div>
+    <p class="nav-section-title">Student</p>
+    <a class="nav-item"        href="dashboard.html"><span class="nav-icon">📊</span> Dashboard</a>
+    <a class="nav-item active" href="predict.html">  <span class="nav-icon">🔮</span> Make Prediction</a>
+    <a class="nav-item"        href="history.html">  <span class="nav-icon">📋</span> History</a>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="sidebar-avatar">U</div>
+        <div>
+          <div class="user-name" id="sidebar-name">Student</div>
+          <div class="user-role" id="sidebar-role">student</div>
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="logout()" style="width:100%">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main-content" id="main-top">
+    <div class="page-header">
+      <h1 class="page-title">Make Prediction</h1>
+      <p class="page-subtitle">Fill all 3 steps → Review → Click "Get My Prediction"</p>
+    </div>
+
+    <!-- ════════════════════════════════════════
+         FORM WRAPPER  (hidden once result shows)
+         ════════════════════════════════════════ -->
+    <div id="form-wrap">
+
+      <!-- Step Bar -->
+      <div class="stepbar">
+        <div class="stp active" id="stp1">
+          <div class="stp-circle" id="sc1">1</div>
+          <div class="stp-label">Academics</div>
+        </div>
+        <div class="stp-line"><div class="stp-line-inner" id="ln1"></div></div>
+
+        <div class="stp" id="stp2">
+          <div class="stp-circle" id="sc2">2</div>
+          <div class="stp-label">Skills</div>
+        </div>
+        <div class="stp-line"><div class="stp-line-inner" id="ln2"></div></div>
+
+        <div class="stp" id="stp3">
+          <div class="stp-circle" id="sc3">3</div>
+          <div class="stp-label">Experience</div>
+        </div>
+        <div class="stp-line"><div class="stp-line-inner" id="ln3"></div></div>
+
+        <div class="stp" id="stp4">
+          <div class="stp-circle" id="sc4">4</div>
+          <div class="stp-label">Review</div>
+        </div>
+      </div>
+
+      <!-- Card (holds sections + loader) -->
+      <div class="card">
+
+        <!-- SECTION 1 : Academics -->
+        <div class="fsec on" id="sec1">
+          <h3 class="card-title">📚 Academic Performance</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">CGPA (0 – 10)</label>
+              <input type="number" class="form-input" id="f-cgpa"
+                     min="0" max="10" step="0.01" placeholder="e.g. 8.50">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Aptitude Score (%)</label>
+              <input type="number" class="form-input" id="f-apt"
+                     min="0" max="100" step="0.1" placeholder="e.g. 75">
+            </div>
+            <div class="form-group">
+              <label class="form-label">10th Percentage (%)</label>
+              <input type="number" class="form-input" id="f-tenth"
+                     min="0" max="100" step="0.1" placeholder="e.g. 85">
+            </div>
+            <div class="form-group">
+              <label class="form-label">12th Percentage (%)</label>
+              <input type="number" class="form-input" id="f-twelfth"
+                     min="0" max="100" step="0.1" placeholder="e.g. 80">
+            </div>
+          </div>
+          <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+            <button class="btn btn-primary" onclick="next(1)" style="width:auto">
+              Next: Skills →
+            </button>
+          </div>
+        </div>
+
+        <!-- SECTION 2 : Skills -->
+        <div class="fsec" id="sec2">
+          <h3 class="card-title">💡 Skills Assessment</h3>
+
+          <div class="srow">
+            <div class="srow-label">Communication</div>
+            <input type="range" id="f-comm" min="1" max="10" value="5"
+                   oninput="sliderChange('f-comm','v-comm')">
+            <div class="srow-val" id="v-comm">5</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;padding:0 0 12px 166px;">
+            <span>Poor</span><span>Average</span><span>Excellent</span>
+          </div>
+
+          <div class="srow">
+            <div class="srow-label">Technical Skills</div>
+            <input type="range" id="f-tech" min="1" max="10" value="5"
+                   oninput="sliderChange('f-tech','v-tech')">
+            <div class="srow-val" id="v-tech">5</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;padding:0 0 12px 166px;">
+            <span>Beginner</span><span>Mid</span><span>Expert</span>
+          </div>
+
+          <div style="display:flex;gap:12px;justify-content:space-between;margin-top:24px;">
+            <button class="btn btn-secondary" onclick="goSec(1)">← Back</button>
+            <button class="btn btn-primary"   onclick="next(2)" style="width:auto">Next: Experience →</button>
+          </div>
+        </div>
+
+        <!-- SECTION 3 : Experience -->
+        <div class="fsec" id="sec3">
+          <h3 class="card-title">🏆 Experience & Achievements</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Internship Experience</label>
+              <select class="form-select" id="f-intern">
+                <option value="0">No Internship</option>
+                <option value="1">1 month</option>
+                <option value="2">2 months</option>
+                <option value="3">3+ months</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Number of Projects</label>
+              <select class="form-select" id="f-proj">
+                <option value="0">0 projects</option>
+                <option value="1">1 project</option>
+                <option value="2">2 projects</option>
+                <option value="3">3 projects</option>
+                <option value="5">4–5 projects</option>
+                <option value="8">6–8 projects</option>
+                <option value="10">9+ projects</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Certifications Earned</label>
+              <select class="form-select" id="f-certs">
+                <option value="0">None</option>
+                <option value="1">1 certification</option>
+                <option value="2">2 certifications</option>
+                <option value="3">3 certifications</option>
+                <option value="4">4 certifications</option>
+                <option value="5">5+ certifications</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;justify-content:space-between;margin-top:24px;">
+            <button class="btn btn-secondary" onclick="goSec(2)">← Back</button>
+            <button class="btn btn-primary"   onclick="next(3)" style="width:auto">Review Details →</button>
+          </div>
+        </div>
+
+        <!-- SECTION 4 : Review -->
+        <div class="fsec" id="sec4">
+          <h3 class="card-title">🔍 Review Your Details</h3>
+          <p style="color:#64748b;font-size:13px;margin-bottom:18px;">
+            Verify everything below. Click any item to edit. Then click <strong style="color:#e2e8f0">"Get My Prediction"</strong>.
+          </p>
+          <div class="rev-grid" id="rev-grid"></div>
+
+          <div style="background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.2);
+                      border-radius:12px;padding:14px 18px;font-size:13px;color:#94a3b8;
+                      display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+            <span style="font-size:22px;">🤖</span>
+            <span>AI model will analyze <strong style="color:#e2e8f0;">9 parameters</strong> using a
+            Random Forest classifier trained on 2000+ student profiles.</span>
+          </div>
+
+          <div style="display:flex;gap:12px;justify-content:space-between;">
+            <button class="btn btn-secondary" onclick="goSec(3)">← Edit</button>
+            <button class="btn btn-primary" id="pred-btn" onclick="runPrediction()"
+                    style="width:auto;min-width:210px;font-size:16px;padding:14px 28px;">
+              🔮 Get My Prediction
+            </button>
+          </div>
+        </div>
+
+        <!-- LOADER (inside same card) -->
+        <div id="pps-loader">
+          <div class="loader-ring"></div>
+          <div>
+            <div class="loader-msg" id="loader-msg">Analyzing your profile…</div>
+            <div class="loader-sub">Running AI model — please wait</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+            <span class="badge badge-info">📊 CGPA 27%</span>
+            <span class="badge badge-info">💻 Tech Skills 14%</span>
+            <span class="badge badge-info">📐 Academics 21%</span>
+            <span class="badge badge-info">🧠 Aptitude 10%</span>
+          </div>
+        </div>
+
+      </div><!-- /card -->
+    </div><!-- /form-wrap -->
+
+
+    <!-- ════════════════════════════════════════
+         RESULT PAGE  (shown after prediction)
+         ════════════════════════════════════════ -->
+    <div id="result-page">
+
+      <!-- Hero banner -->
+      <div class="res-hero" id="res-hero">
+        <span class="res-emoji" id="res-emoji">🎉</span>
+        <div class="res-title"  id="res-title">Likely to be Placed!</div>
+        <div class="res-sub">Your AI Placement Prediction Result</div>
+        <span class="res-pct"   id="res-pct">0%</span>
+        <div class="prob-track">
+          <div class="prob-fill" id="res-bar"></div>
+        </div>
+        <div class="res-mini-labels">
+          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        </div>
+      </div>
+
+      <!-- 3 mini stats -->
+      <div class="res-stats" id="res-stats"></div>
+
+      <!-- Tips + Chart side by side -->
+      <div class="grid-2" style="margin-bottom:24px;">
+        <div class="card">
+          <div class="card-title">💡 Improvement Tips</div>
+          <div id="tips-container"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">📊 Score Breakdown</div>
+          <div class="chart-wrap">
+            <canvas id="score-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="resetAll()">🔄 Try Again</button>
+        <a href="history.html" class="btn btn-primary" style="width:auto;">View All History →</a>
+      </div>
+
+    </div><!-- /result-page -->
+
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+/* ─────────────────────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────────────────────── */
+Auth.requireStudent();
+renderSidebarUser();
+
+let chartInst = null;
+
+/* ─────────────────────────────────────────────────────────────
+   SLIDER
+───────────────────────────────────────────────────────────── */
+function sliderChange(sliderId, valId) {
+  const v   = parseInt(document.getElementById(sliderId).value);
+  const el  = document.getElementById(valId);
+  el.textContent = v;
+  el.style.color = v <= 3 ? '#ef4444' : v <= 6 ? '#f59e0b' : '#10b981';
+}
+
+/* ─────────────────────────────────────────────────────────────
+   READ ALL FORM VALUES
+───────────────────────────────────────────────────────────── */
+function readForm() {
+  return {
+    cgpa:    parseFloat(document.getElementById('f-cgpa').value),
+    tenth:   parseFloat(document.getElementById('f-tenth').value),
+    twelfth: parseFloat(document.getElementById('f-twelfth').value),
+    apt:     parseFloat(document.getElementById('f-apt').value),
+    comm:    parseInt(document.getElementById('f-comm').value),
+    tech:    parseInt(document.getElementById('f-tech').value),
+    intern:  parseInt(document.getElementById('f-intern').value),
+    proj:    parseInt(document.getElementById('f-proj').value),
+    certs:   parseInt(document.getElementById('f-certs').value),
+  };
+}
+
+/* ─────────────────────────────────────────────────────────────
+   VALIDATE
+───────────────────────────────────────────────────────────── */
+function validate(step) {
+  const f = readForm();
+  if (step === 1) {
+    if (isNaN(f.cgpa)    || f.cgpa < 0    || f.cgpa > 10)    { showToast('Enter CGPA between 0 and 10', 'error');          return false; }
+    if (isNaN(f.tenth)   || f.tenth < 0   || f.tenth > 100)  { showToast('Enter 10th Percentage between 0 and 100', 'error'); return false; }
+    if (isNaN(f.twelfth) || f.twelfth < 0 || f.twelfth > 100){ showToast('Enter 12th Percentage between 0 and 100', 'error'); return false; }
+    if (isNaN(f.apt)     || f.apt < 0     || f.apt > 100)    { showToast('Enter Aptitude Score between 0 and 100', 'error');  return false; }
+  }
+  return true;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   NAVIGATE BETWEEN STEPS
+───────────────────────────────────────────────────────────── */
+function goSec(n) {
+  // hide all sections and loader
+  [1,2,3,4].forEach(i => {
+    document.getElementById('sec' + i).classList.remove('on');
+  });
+  document.getElementById('pps-loader').classList.remove('show');
+
+  // show target section
+  document.getElementById('sec' + n).classList.add('on');
+
+  // update step indicators
+  [1,2,3,4].forEach(i => {
+    const stp = document.getElementById('stp' + i);
+    const sc  = document.getElementById('sc'  + i);
+    stp.classList.remove('active', 'done');
+    if (i < n)      { stp.classList.add('done');   sc.textContent = '✓'; }
+    else if (i === n){ stp.classList.add('active'); sc.textContent = i;   }
+    else             {                              sc.textContent = i;   }
+    if (i < 4) document.getElementById('ln' + i).style.width = (i < n ? '100%' : '0%');
+  });
+
+  if (n === 4) buildReview();
+}
+
+/* next() validates before advancing */
+function next(fromStep) {
+  if (!validate(fromStep)) return;
+  goSec(fromStep + 1);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   BUILD REVIEW GRID
+───────────────────────────────────────────────────────────── */
+function buildReview() {
+  const f = readForm();
+  const il = ['No Internship','1 month','2 months','3+ months'];
+  const pl = {0:'0',1:'1',2:'2',3:'3',5:'4-5',8:'6-8',10:'9+'};
+  const cl = {0:'None',1:'1',2:'2',3:'3',4:'4',5:'5+'};
+  const sl = v => v<=3?'Weak':v<=6?'Average':v<=8?'Good':'Excellent';
+
+  const rows = [
+    { icon:'🎓', label:'CGPA',                 val: f.cgpa.toFixed(2),                    sec:1 },
+    { icon:'📘', label:'10th %',               val: f.tenth.toFixed(1)+'%',               sec:1 },
+    { icon:'📗', label:'12th %',               val: f.twelfth.toFixed(1)+'%',             sec:1 },
+    { icon:'🧠', label:'Aptitude',             val: f.apt.toFixed(1)+'%',                 sec:1 },
+    { icon:'🗣️', label:'Communication',        val: f.comm+'/10 ('+sl(f.comm)+')',        sec:2 },
+    { icon:'💻', label:'Technical Skills',     val: f.tech+'/10 ('+sl(f.tech)+')',        sec:2 },
+    { icon:'🏢', label:'Internship',           val: il[f.intern]||'No Internship',        sec:3 },
+    { icon:'🛠️', label:'Projects',             val: (pl[f.proj]||f.proj)+' project(s)',   sec:3 },
+    { icon:'📜', label:'Certifications',       val: (cl[f.certs]||f.certs)+' cert(s)',    sec:3 },
+  ];
+
+  document.getElementById('rev-grid').innerHTML = rows.map(r => `
+    <div class="rev-cell" onclick="goSec(${r.sec})" title="Click to edit">
+      <div>
+        <div class="rev-cell-label">${r.icon} ${r.label}</div>
+        <div class="rev-cell-val">${r.val}</div>
+      </div>
+      <span class="rev-edit">✏️ edit</span>
+    </div>`).join('');
+}
+
+/* ─────────────────────────────────────────────────────────────
+   RUN PREDICTION
+───────────────────────────────────────────────────────────── */
+async function runPrediction() {
+  const f = readForm();
+
+  // Show loader, hide all sections
+  [1,2,3,4].forEach(i => document.getElementById('sec'+i).classList.remove('on'));
+  document.getElementById('pps-loader').classList.add('show');
+  document.getElementById('pred-btn').disabled = true;
+
+  // Build API payload
+  const payload = {
+    cgpa:                  f.cgpa,
+    tenth_percentage:      f.tenth,
+    twelfth_percentage:    f.twelfth,
+    communication_skills:  f.comm,
+    technical_skills:      f.tech,
+    internship_experience: f.intern,
+    projects_count:        f.proj,
+    certifications:        f.certs,
+    aptitude_score:        f.apt,
+  };
+
+  try {
+    // Run API + minimum 1.5s loader so it doesn't flash
+    const [result] = await Promise.all([
+      apiCall('POST', '/api/predict', payload),
+      new Promise(ok => setTimeout(ok, 1500))
+    ]);
+
+    // Show result
+    renderResult(result, payload);
+
+  } catch (err) {
+    // On error: go back to review step and show toast
+    document.getElementById('pps-loader').classList.remove('show');
+    goSec(4);
+    document.getElementById('pred-btn').disabled = false;
+    showToast('Error: ' + err.message, 'error');
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   RENDER RESULT
+───────────────────────────────────────────────────────────── */
+function renderResult(result, inp) {
+  // Hide the form, show result page
+  document.getElementById('form-wrap').style.display   = 'none';
+  document.getElementById('pps-loader').classList.remove('show');
+  const rp = document.getElementById('result-page');
+  rp.classList.add('show');
+
+  // Scroll to top so user sees result immediately
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('main-top').scrollIntoView({ behavior: 'smooth' });
+
+  const placed = result.placed;          // true / false
+  const prob   = result.probability;     // 0 – 100
+
+  // Hero
+  const hero = document.getElementById('res-hero');
+  hero.className = 'res-hero ' + (placed ? 'res-placed' : 'res-notplaced');
+
+  document.getElementById('res-emoji').textContent = placed ? '🎉' : '💪';
+  document.getElementById('res-title').textContent = placed ? 'Likely to be Placed!' : 'Keep Improving!';
+  document.getElementById('res-title').style.color = placed ? '#10b981' : '#ef4444';
+  document.getElementById('res-pct').textContent   = prob.toFixed(1) + '%';
+  document.getElementById('res-pct').style.color   = getProbColor(prob);
+
+  // Animate probability bar
+  setTimeout(() => {
+    const bar = document.getElementById('res-bar');
+    bar.style.width      = Math.min(prob, 100) + '%';
+    bar.style.background = placed
+      ? 'linear-gradient(90deg, #10b981, #22d3ee)'
+      : 'linear-gradient(90deg, #ef4444, #f59e0b)';
+  }, 200);
+
+  // Mini stats
+  const level      = prob >= 75 ? 'High 🔥' : prob >= 50 ? 'Moderate' : 'Low';
+  const levelColor = prob >= 75 ? '#10b981'  : prob >= 50 ? '#f59e0b'  : '#ef4444';
+  document.getElementById('res-stats').innerHTML = [
+    { icon:'🎯', label:'Probability',  val: prob.toFixed(1)+'%',  color: getProbColor(prob) },
+    { icon:'📊', label:'Chance Level', val: level,                 color: levelColor },
+    { icon:'🤖', label:'AI Model',     val: 'Random Forest',       color: '#6366f1' },
+  ].map(s => `
+    <div class="res-stat">
+      <div class="res-stat-icon">${s.icon}</div>
+      <div class="res-stat-label">${s.label}</div>
+      <div class="res-stat-val" style="color:${s.color}">${s.val}</div>
+    </div>`).join('');
+
+  // Tips
+  const icons = ['📈','💻','🗣️','🏢','🛠️','🧠','⭐','📚'];
+  document.getElementById('tips-container').innerHTML =
+    result.analysis.map((tip, i) => `
+      <div class="tip-item" style="animation-delay:${i * 0.07}s">
+        <span class="tip-ico">${icons[i % icons.length]}</span>
+        <span class="tip-txt">${tip}</span>
+      </div>`).join('');
+
+  // Bar chart
+  if (chartInst) { chartInst.destroy(); chartInst = null; }
+
+  const labels = ['CGPA', '10th %', '12th %', 'Comm', 'Tech', 'Aptitude', 'Projects', 'Certs'];
+  const scores = [
+    inp.cgpa * 10,
+    inp.tenth_percentage,
+    inp.twelfth_percentage,
+    inp.communication_skills * 10,
+    inp.technical_skills * 10,
+    inp.aptitude_score,
+    inp.projects_count * 10,
+    inp.certifications * 20,
+  ];
+
+  chartInst = new Chart(
+    document.getElementById('score-chart').getContext('2d'),
+    {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          data: scores,
+          backgroundColor: scores.map(s =>
+            s >= 70 ? 'rgba(16,185,129,.75)' :
+            s >= 45 ? 'rgba(245,158,11,.75)' :
+                      'rgba(239,68,68,.75)'
+          ),
+          borderRadius: 8,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => ` Score: ${c.raw.toFixed(1)} / 100` } }
+        },
+        scales: {
+          y: {
+            min: 0, max: 100,
+            grid:  { color: 'rgba(255,255,255,.05)' },
+            ticks: { color: '#94a3b8' }
+          },
+          x: {
+            grid:  { display: false },
+            ticks: { color: '#94a3b8', font: { size: 11 } }
+          }
+        },
+        animation: { duration: 900, easing: 'easeOutQuart' }
+      }
+    }
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   RESET
+───────────────────────────────────────────────────────────── */
+function resetAll() {
+  // Hide result, show form
+  document.getElementById('result-page').classList.remove('show');
+  document.getElementById('form-wrap').style.display = 'block';
+
+  // Clear inputs
+  ['f-cgpa','f-tenth','f-twelfth','f-apt'].forEach(id =>
+    document.getElementById(id).value = '');
+  document.getElementById('f-comm').value  = 5;
+  document.getElementById('f-tech').value  = 5;
+  document.getElementById('f-intern').selectedIndex = 0;
+  document.getElementById('f-proj').selectedIndex   = 0;
+  document.getElementById('f-certs').selectedIndex  = 0;
+  sliderChange('f-comm','v-comm');
+  sliderChange('f-tech','v-tech');
+
+  // Re-enable predict button
+  document.getElementById('pred-btn').disabled = false;
+
+  // Back to step 1
+  goSec(1);
+
+  if (chartInst) { chartInst.destroy(); chartInst = null; }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>

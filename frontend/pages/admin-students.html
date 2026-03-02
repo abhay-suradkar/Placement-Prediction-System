@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Students - Admin PPS</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.sidebar { border-right: 1px solid rgba(239,68,68,0.2); }
+.nav-item.active { color: #ef4444; border-left-color: #ef4444; background: rgba(239,68,68,0.08); }
+.logo-icon { background: linear-gradient(135deg,#ef4444,#f59e0b) !important; }
+</style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-icon">🔐</div>
+      <h2>Admin <span style="color:#ef4444;">Panel</span></h2>
+    </div>
+    <p class="nav-section-title">Management</p>
+    <a class="nav-item" href="admin-dashboard.html"><span class="nav-icon">📊</span> Dashboard</a>
+    <a class="nav-item active" href="admin-students.html"><span class="nav-icon">👥</span> Students</a>
+    <a class="nav-item" href="admin-reports.html"><span class="nav-icon">📑</span> Reports</a>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="sidebar-avatar" style="background:linear-gradient(135deg,#ef4444,#f59e0b)">A</div>
+        <div>
+          <div class="user-name" id="sidebar-name">Admin</div>
+          <div class="user-role" id="sidebar-role">admin</div>
+        </div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="logout()" style="width:100%">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 class="page-title">All Students</h1>
+      <p class="page-subtitle">View, filter, and manage registered students</p>
+    </div>
+
+    <div class="card">
+      <!-- Filters -->
+      <div class="filter-bar">
+        <input class="form-input" id="search" placeholder="🔍 Search by name or email..." oninput="filterStudents()">
+        <select class="form-select" id="filter-placed" onchange="filterStudents()" style="max-width:180px;">
+          <option value="">All Students</option>
+          <option value="1">Placed</option>
+          <option value="0">Not Placed</option>
+        </select>
+        <select class="form-select" id="filter-cgpa" onchange="filterStudents()" style="max-width:180px;">
+          <option value="">Any CGPA</option>
+          <option value="high">High (8.0+)</option>
+          <option value="mid">Mid (6.0-8.0)</option>
+          <option value="low">Low (&lt;6.0)</option>
+        </select>
+        <span id="count-badge" class="badge badge-info"></span>
+      </div>
+
+      <div id="students-table">
+        <div class="empty-state"><div class="empty-icon">⏳</div><h3>Loading...</h3></div>
+      </div>
+    </div>
+
+    <!-- Predictions Detail Modal-like section -->
+    <div id="student-detail" style="display:none;margin-top:24px;">
+      <div class="card">
+        <div class="card-title" id="detail-title">Student Predictions</div>
+        <div id="detail-content"></div>
+        <br>
+        <button class="btn btn-secondary btn-sm" onclick="closeDetail()">✕ Close</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+Auth.requireAdmin();
+renderSidebarUser();
+
+let allStudents = [];
+let allPredictions = [];
+
+async function load() {
+  try {
+    [allStudents, allPredictions] = await Promise.all([
+      apiCall('GET', '/api/admin/students'),
+      apiCall('GET', '/api/admin/predictions')
+    ]);
+    filterStudents();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function filterStudents() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const placed = document.getElementById('filter-placed').value;
+  const cgpa = document.getElementById('filter-cgpa').value;
+
+  let filtered = allStudents.filter(s => {
+    const matchQ = !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q);
+    const matchPlaced = placed === '' || String(s.ever_placed || 0) === placed;
+    let matchCgpa = true;
+    // We don't have CGPA on student list directly; skip for now
+    return matchQ && matchPlaced && matchCgpa;
+  });
+
+  document.getElementById('count-badge').textContent = `${filtered.length} students`;
+  renderStudents(filtered);
+}
+
+function renderStudents(students) {
+  if (!students.length) {
+    document.getElementById('students-table').innerHTML = `
+      <div class="empty-state"><div class="empty-icon">👥</div><h3>No students found</h3></div>`;
+    return;
+  }
+
+  document.getElementById('students-table').innerHTML = `
+    <table class="data-table">
+      <thead><tr>
+        <th>Student</th><th>Email</th><th>Predictions</th><th>Best Prob.</th><th>Status</th><th>Joined</th><th>Actions</th>
+      </tr></thead>
+      <tbody>
+        ${students.map(s => `<tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="user-avatar" style="width:32px;height:32px;font-size:13px;">${getInitials(s.name)}</div>
+              <div>
+                <div style="font-weight:600">${s.name}</div>
+                <div style="font-size:11px;color:var(--text-muted)">ID: ${s.id}</div>
+              </div>
+            </div>
+          </td>
+          <td style="color:var(--text-muted);font-size:13px">${s.email}</td>
+          <td><span class="badge badge-info">${s.prediction_count || 0}</span></td>
+          <td>
+            <span style="color:${getProbColor((s.best_probability||0)*100)};font-weight:700">
+              ${s.best_probability ? (s.best_probability*100).toFixed(1)+'%' : '—'}
+            </span>
+          </td>
+          <td><span class="badge ${s.ever_placed ? 'badge-success' : 'badge-warning'}">${s.ever_placed ? '✓ Placed' : 'Pending'}</span></td>
+          <td style="font-size:12px;color:var(--text-muted)">${formatDate(s.created_at)}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="viewStudent(${s.id}, '${s.name}')">View Predictions</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function viewStudent(id, name) {
+  const preds = allPredictions.filter(p => p.user_id === id);
+  document.getElementById('detail-title').textContent = `📋 ${name}'s Predictions`;
+
+  if (!preds.length) {
+    document.getElementById('detail-content').innerHTML = '<div class="empty-state"><div class="empty-icon">🔮</div><h3>No predictions yet</h3></div>';
+  } else {
+    document.getElementById('detail-content').innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>Date</th><th>CGPA</th><th>Tech</th><th>Comm</th><th>Internship</th><th>Probability</th><th>Result</th></tr></thead>
+        <tbody>
+          ${preds.map(p => `<tr>
+            <td>${formatDate(p.created_at)}</td>
+            <td>${p.cgpa}</td>
+            <td>${p.technical_skills}/10</td>
+            <td>${p.communication_skills}/10</td>
+            <td>${p.internship_experience}mo</td>
+            <td style="color:${getProbColor(p.probability*100)};font-weight:700">${(p.probability*100).toFixed(1)}%</td>
+            <td><span class="badge ${p.placed ? 'badge-success' : 'badge-danger'}">${p.placed ? 'Placed' : 'Not Placed'}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  document.getElementById('student-detail').style.display = 'block';
+  document.getElementById('student-detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+function closeDetail() {
+  document.getElementById('student-detail').style.display = 'none';
+}
+
+load();
+</script>
+</body>
+</html>

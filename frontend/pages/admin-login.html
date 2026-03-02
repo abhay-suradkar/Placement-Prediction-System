@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login - PPS</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="auth-wrapper">
+  <div class="auth-card" style="border:1px solid rgba(239,68,68,0.3);">
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#ef4444,#f59e0b);border-radius:20px 20px 0 0;"></div>
+    <div class="auth-logo">
+      <div class="logo-icon" style="background:linear-gradient(135deg,#ef4444,#f59e0b);">🔐</div>
+      <h1>Admin <span style="color:#ef4444;">Portal</span></h1>
+    </div>
+    <p class="auth-subtitle">Placement Prediction System — Administration</p>
+
+    <div class="form-group">
+      <label class="form-label">Admin Username</label>
+      <input type="text" class="form-input" id="username" placeholder="admin" value="admin">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input type="password" class="form-input" id="password" placeholder="••••••••" value="admin123">
+    </div>
+
+    <button class="btn btn-primary" id="login-btn" onclick="doLogin()" style="background:linear-gradient(135deg,#ef4444,#f59e0b);box-shadow:0 4px 15px rgba(239,68,68,0.4);">
+      Admin Sign In →
+    </button>
+
+    <div class="auth-link" style="margin-top:20px;">
+      <a href="../index.html">← Student Portal</a>
+    </div>
+
+    <div style="margin-top:24px;padding:16px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:10px;font-size:13px;color:var(--text-muted);">
+      💡 Default credentials: <strong style="color:var(--text)">admin / admin123</strong>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script>
+if (Auth.isLoggedIn() && Auth.getUser()?.role === 'admin') {
+  window.location.href = 'admin-dashboard.html';
+}
+
+async function doLogin() {
+  const btn = document.getElementById('login-btn');
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  if (!username || !password) return showToast('Fill all fields', 'error');
+  setLoading(btn, true);
+  try {
+    const data = await apiCall('POST', '/api/auth/admin/login', { username, password }, false);
+    Auth.setSession(data.token, { username: data.username, role: data.role });
+    showToast('Admin login successful!', 'success');
+    setTimeout(() => window.location.href = 'admin-dashboard.html', 800);
+  } catch (e) {
+    showToast(e.message, 'error');
+    setLoading(btn, false);
+  }
+}
+
+document.addEventListener('keypress', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>
